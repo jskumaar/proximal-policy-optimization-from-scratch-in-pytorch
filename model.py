@@ -59,3 +59,42 @@ def gaussian_kl(mean_old, log_std_old, mean, log_std):
 
     return kl.sum(dim=-1)
 
+# Step 3 - collect_segments
+import torch
+
+
+def collect_segments(env, obs, policy, value_fn, T, generator=None):
+    """Run the old policy for T steps in every actor; return (batch dict, last observation)."""
+    
+    obs_l, act_l, rew_l, val_l, adv_l, logp_l, done_l = [], [], [], [], [], [], []
+
+    with torch.no_grad():
+        for _ in range(T):
+
+            o = torch.as_tensor(obs, dtype=torch.float32)
+            a = policy.sample(o, generator)
+
+            obs_l.append(o)
+            act_l.append(a)
+
+            logp_l.append(policy.log_prob(o,a))
+            val_l.append(value_fn(o))
+
+            obs, r, d = env.step(a.numpy())
+
+            rew_l.append(torch.as_tensor(r, dtype=torch.float32))
+            done_l.append(torch.as_tensor(d, dtype=torch.float32))
+
+        val_l.append(value_fn(torch.as_tensor(obs, dtype=torch.float32)))
+
+    batch = {
+        "obs": torch.stack(obs_l),
+        "actions": torch.stack(act_l),
+        "log_probs": torch.stack(logp_l),
+        "rewards": torch.stack(rew_l),
+        "dones": torch.stack(done_l),
+        "values": torch.stack(val_l),
+    }
+
+    return batch, obs
+
