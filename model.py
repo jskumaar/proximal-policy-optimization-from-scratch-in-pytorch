@@ -44,3 +44,18 @@ class GaussianPolicy(nn.Module):
         mean, log_std = self(obs)
         return mean + torch.exp(log_std) * torch.randn(mean.shape, generator=generator)
 
+# Step 2 - gaussian_kl
+import torch
+
+
+def gaussian_kl(mean_old, log_std_old, mean, log_std):
+    """KL[old || new] per row, summed over action dimensions."""
+    
+    var = torch.exp(log_std)**2
+    var_old = torch.exp(log_std_old)**2
+
+
+    kl = log_std - log_std_old + (var_old + (mean_old - mean)**2)/(2*var) - 0.5
+
+    return kl.sum(dim=-1)
+
